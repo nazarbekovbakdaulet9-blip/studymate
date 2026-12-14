@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StudyMate</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef0fb;--card:#fff;--ink:#1d1b4b;--soft:#5d5b80;--main:#4b3fd6;--on:#fff;--mark:#ffd84d;--ok:#c6f1d6;--no:#ffd0d0}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#131229;--card:#201e42;--ink:#f1f0ff;--soft:#b4b2d8;--main:#9d94ff;--on:#131229;--mark:#6b5600;--ok:#1d5a37;--no:#6e2a35}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Nunito,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:430px;margin:auto;padding:24px 18px 100px}
+.screen{display:none}.screen.on{display:block}
+h1{font-size:2rem;font-weight:900;line-height:1.15;margin-bottom:8px}
+p{color:var(--soft);margin-bottom:16px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:1.3rem;margin-bottom:24px}
+.logo b{background:var(--mark);border-radius:12px;padding:4px 10px}
+.card{display:block;width:100%;text-align:left;background:var(--card);border-radius:18px;padding:16px;margin-bottom:12px}
+button,input{font:inherit;color:var(--ink);border:0;border-radius:14px}
+button{cursor:pointer;font-weight:700;background:var(--card);padding:12px 16px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mark)}
+.primary{background:var(--main);color:var(--on)}
+.row{display:flex;gap:8px;margin-bottom:14px}.row>*{flex:1}
+input{width:100%;background:var(--card);padding:12px}
+.task{display:flex;align-items:center;gap:8px}
+.task span{flex:1;overflow-wrap:anywhere}.done span{text-decoration:line-through;opacity:.55}
+#clock{font-size:5rem;font-weight:900;text-align:center;margin:24px 0}
+#word{font-size:2.2rem;font-weight:900;text-align:center;margin:20px 0}
+.answer{display:block;width:100%;margin-bottom:10px}
+.ok{background:var(--ok)}.no{background:var(--no)}
+[hidden]{display:none!important}
+progress{width:100%;height:14px;accent-color:var(--main)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;gap:4px;background:var(--card);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+nav button{flex:1;max-width:105px}
+nav button.on{background:var(--mark)}
+</style>
+</head>
+<body>
+<main>
+<div class="logo"><b>✓</b> StudyMate</div>
+
+<section class="screen on" id="home">
+  <h1>Plan, focus and learn in one place</h1>
+  <p>StudyMate helps students manage homework and time.</p>
+  <div class="card"><strong id="stats"></strong><progress id="bar" max="1" value="0"></progress></div>
+  <button class="card" data-go="tasks">📝 Homework planner<br><small>Add tasks and tick them off</small></button>
+  <button class="card" data-go="timer">⏱️ Focus timer<br><small>Study without distractions</small></button>
+  <button class="card" data-go="quiz">🧠 Word quiz<br><small>Practise English vocabulary</small></button>
+</section>
+
+<section class="screen" id="tasks">
+  <h1>My homework</h1>
+  <div class="row"><input id="newTask" placeholder="e.g. Maths, page 42" maxlength="80"><button class="primary" id="add" style="flex:0">Add</button></div>
+  <div id="list"></div>
+</section>
+
+<section class="screen" id="timer">
+  <h1>Focus timer</h1>
+  <p id="msg">Choose a time and press Start.</p>
+  <div class="row"><button data-min="25">25 min</button><button data-min="15">15 min</button><button data-min="5">5 min</button></div>
+  <div id="clock">25:00</div>
+  <div class="row"><button class="primary" id="start">Start</button><button id="reset">Reset</button></div>
+</section>
+
+<section class="screen" id="quiz">
+  <h1>Word quiz</h1>
+  <p id="score"></p>
+  <div id="word"></div>
+  <div id="answers"></div>
+  <button class="primary answer" id="next">Next word</button>
+</section>
+</main>
+
+<nav>
+  <button data-go="home" class="on">🏠<br>Home</button>
+  <button data-go="tasks">📝<br>Tasks</button>
+  <button data-go="timer">⏱️<br>Timer</button>
+  <button data-go="quiz">🧠<br>Quiz</button>
+</nav>
+
+<script>
+const $ = id => document.getElementById(id);
+const all = s => document.querySelectorAll(s);
+
+// Screens
+all('[data-go]').forEach(b => b.onclick = () => {
+  all('.screen').forEach(s => s.classList.toggle('on', s.id === b.dataset.go));
+  all('nav button').forEach(n => n.classList.toggle('on', n.dataset.go === b.dataset.go));
+  scrollTo(0, 0);
+});
+
+// Tasks (saved in the browser)
+let tasks = [];
+try { tasks = JSON.parse(localStorage.getItem('studymate')) || []; } catch (e) {}
+
+function el(tag, text, click) {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  if (click) e.onclick = click;
+  return e;
+}
+function render() {
+  try { localStorage.setItem('studymate', JSON.stringify(tasks)); } catch (e) {}
+  $('list').replaceChildren(...tasks.map((t, i) => {
+    const d = el('div', '');
+    d.className = 'card task' + (t.done ? ' done' : '');
+    const check = el('button', t.done ? '✅' : '⬜', () => { t.done = !t.done; render(); });
+    check.ariaLabel = 'Mark as done';
+    const del = el('button', '✕', () => { tasks.splice(i, 1); render(); });
+    del.ariaLabel = 'Delete task';
+    d.append(check, el('span', t.text), del);
+    return d;
+  }));
+  if (!tasks.length) $('list').append(el('p', 'No tasks yet. Add your first one above.'));
+  const done = tasks.filter(t => t.done).length;
+  $('stats').textContent = `Tasks done: ${done} of ${tasks.length}`;
+  $('bar').value = tasks.length ? done / tasks.length : 0;
+}
+function addTask() {
+  const text = $('newTask').value.trim();
+  if (!text) return $('newTask').focus();
+  tasks.push({ text, done: false });
+  $('newTask').value = '';
+  render();
+}
+$('add').onclick = addTask;
+$('newTask').onkeydown = e => { if (e.key === 'Enter') addTask(); };
+
+// Timer
+let minutes = 25, left = 1500, endAt = 0, tick = null;
+function show() {
+  $('clock').textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
+}
+function stop() {
+  clearInterval(tick);
+  tick = null;
+  $('start').textContent = 'Start';
+}
+function reset(m = minutes) {
+  stop();
+  minutes = m;
+  left = m * 60;
+  $('msg').textContent = 'Choose a time and press Start.';
+  show();
+}
+$('start').onclick = () => {
+  if (tick) return stop();
+  if (!left) reset();
+  endAt = Date.now() + left * 1000;
+  $('start').textContent = 'Pause';
+  $('msg').textContent = 'Stay focused!';
+  tick = setInterval(() => {
+    left = Math.max(0, Math.round((endAt - Date.now()) / 1000));
+    show();
+    if (!left) { stop(); $('msg').textContent = '🎉 Great job! Take a break.'; }
+  }, 250);
+};
+$('reset').onclick = () => reset();
+all('[data-min]').forEach(b => b.onclick = () => reset(+b.dataset.min));
+
+// Quiz: word, correct answer, two wrong answers
+const words = [
+  ['improve', 'to make better', 'to make smaller', 'to forget'],
+  ['schedule', 'a plan of times', 'a school bag', 'a kind of game'],
+  ['achieve', 'to reach a goal', 'to lose', 'to sleep'],
+  ['useful', 'helpful', 'very old', 'noisy'],
+  ['deadline', 'the latest time to finish', 'a long holiday', 'a new idea'],
+  ['convenient', 'easy to use', 'difficult', 'expensive']
+];
+let n = 0, right = 0, total = 0;
+function ask() {
+  const [word, good, ...bad] = words[n % words.length];
+  $('word').textContent = word;
+  $('score').textContent = `Score: ${right} of ${total}`;
+  $('next').hidden = true;
+  $('answers').replaceChildren(...[good, ...bad].sort(() => Math.random() - 0.5).map(a => {
+    const b = el('button', a, () => {
+      total++;
+      if (a === good) right++;
+      all('.answer:not(#next)').forEach(x => {
+        x.disabled = true;
+        if (x.textContent === good) x.classList.add('ok');
+      });
+      if (a !== good) b.classList.add('no');
+      $('score').textContent = `Score: ${right} of ${total}`;
+      $('next').hidden = false;
+    });
+    b.className = 'answer';
+    return b;
+  }));
+}
+$('next').onclick = () => { n++; ask(); };
+
+render();
+ask();
+</script>
+</body>
+</html>
